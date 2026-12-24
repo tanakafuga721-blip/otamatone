@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141225" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Otamatone" />
+  <title>Otamatone Studio - スマホで本格オタマトーン</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body oncontextmenu="return false;">
+  <div id="app" class="app-shell">
+    <!-- Top Compact HUD -->
+    <header class="top-hud">
+      <div class="hud-left">
+        <div class="tuner-pill" id="tuner-pill" aria-live="polite">
+          <span class="tuner-dot" id="tuner-dot"></span>
+          <span class="tuner-note" id="tuner-note">---</span>
+          <span class="tuner-cents" id="tuner-cents">READY</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <button class="rec-pill" id="btn-quick-rec" type="button" aria-label="録音開始・停止">
+          <span class="rec-dot"></span>
+          <span id="rec-label">REC</span>
+          <span class="rec-timer" id="rec-timer"></span>
+        </button>
+      </div>
+
+      <div class="hud-right">
+        <button class="icon-btn" id="btn-demo-toggle" type="button" title="デモ演奏" aria-label="クイックデモ演奏">
+          <span id="demo-btn-icon">▶</span>
+        </button>
+        <button class="icon-btn" id="btn-help" type="button" title="操作ガイド" aria-label="操作ガイド">?</button>
+      </div>
+    </header>
+
+    <!-- Quick Timbre Switcher Bar (Always accessible on main screen!) -->
+    <div class="timbre-quick-bar" id="timbre-quick-bar" role="tablist" aria-label="音色切替"></div>
+
+    <!-- Practice / Auto-play Floating Banner (hidden unless active) -->
+    <div class="song-banner hidden" id="song-banner">
+      <div class="song-banner-info">
+        <span class="song-badge" id="song-mode-badge">ガイド練習</span>
+        <span class="song-title" id="song-banner-title">きらきら星</span>
+        <span class="song-progress" id="song-banner-progress">0 / 14</span>
+      </div>
+      <div class="song-banner-actions">
+        <button class="mini-pill-btn" id="btn-song-restart" type="button">↺</button>
+        <button class="mini-pill-btn danger" id="btn-song-stop" type="button">✕</button>
+      </div>
+    </div>
+
+    <!-- Main Interactive Otamatone Stage -->
+    <main class="stage-wrap" id="stage-wrap">
+      <canvas id="otamatone-canvas" class="otamatone-canvas"></canvas>
+
+      <!-- Subtle On-Screen Hints (fades out after first play) -->
+      <div class="touch-hint" id="touch-hint">
+        <div class="hint-chip hint-stem">👆 ステムをなぞって音程</div>
+        <div class="hint-chip hint-mouth">🤏 ほっぺを摘まんで「ワァ〜！」</div>
+      </div>
+
+      <!-- Floating Left Quick Switch (Real Otamatone Side/Rear Feel) -->
+      <div class="side-quick-controls">
+        <div class="octave-switch" role="group" aria-label="オクターブ切替">
+          <button class="oct-btn" data-oct="HI" type="button">HI</button>
+          <button class="oct-btn active" data-oct="MID" type="button">MID</button>
+          <button class="oct-btn" data-oct="LOW" type="button">LOW</button>
+        </div>
+        <button class="side-chip-btn" id="btn-quick-wah" type="button" title="ワウ操作切替">
+          <span class="side-chip-icon">👄</span>
+          <span class="side-chip-text" id="quick-wah-text">両手</span>
+        </button>
+        <button class="side-chip-btn" id="btn-quick-snap" type="button" title="音階アシスト切替">
+          <span class="side-chip-icon">🎯</span>
+          <span class="side-chip-text" id="quick-snap-text">ガイド</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- Bottom Studio Navigation Dock -->
+    <nav class="bottom-dock" aria-label="スタジオメニュー">
+      <button class="dock-btn" data-drawer="sound" type="button">
+        <span class="dock-icon">🎛️</span>
+        <span class="dock-label">サウンド</span>
+      </button>
+      <button class="dock-btn" data-drawer="record" type="button">
+        <span class="dock-icon">🎙️</span>
+        <span class="dock-label">録音</span>
+        <span class="dock-badge hidden" id="rec-count-badge">0</span>
+      </button>
+      <button class="dock-btn" data-drawer="songs" type="button">
+        <span class="dock-icon">🎵</span>
+        <span class="dock-label">曲・リズム</span>
+      </button>
+      <button class="dock-btn" data-drawer="style" type="button">
+        <span class="dock-icon">🎨</span>
+        <span class="dock-label">着せ替え</span>
+      </button>
+    </nav>
+
+    <!-- Backdrop for Drawers -->
+    <div class="sheet-backdrop hidden" id="sheet-backdrop"></div>
+
+    <!-- Bottom Sheet Drawer -->
+    <section class="bottom-sheet hidden" id="bottom-sheet" aria-modal="true" role="dialog">
+      <div class="sheet-handle-bar">
+        <div class="sheet-handle"></div>
+      </div>
+      <div class="sheet-header">
+        <h2 class="sheet-title" id="sheet-title">サウンド設定</h2>
+        <button class="sheet-close" id="btn-sheet-close" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <!-- TAB 1: SOUND -->
+        <div class="sheet-pane hidden" id="pane-sound">
+          <div class="ctrl-group">
+            <label class="ctrl-label">音色キャラクター（全10種）</label>
+            <div class="chip-grid cols-2" id="timbre-choices"></div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">ワウ（口の動き）操作モード</label>
+            <div class="chip-grid cols-2" id="wah-mode-choices">
+              <button class="choice-chip active" data-val="twohand" type="button">🤏 両手 (ほっぺタッチ)</button>
+              <button class="choice-chip" data-val="onehand" type="button">👆 片手 (横スライド)</button>
+              <button class="choice-chip" data-val="autowah" type="button">✨ オートワウ</button>
+              <button class="choice-chip" data-val="tilt" type="button">📱 傾きワウ</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">音階アシスト &amp; スケール</label>
+            <div class="chip-grid cols-3" id="pitch-mode-choices">
+              <button class="choice-chip" data-val="free" type="button">フリー(実機)</button>
+              <button class="choice-chip active" data-val="guide" type="button">ガイド表示</button>
+              <button class="choice-chip" data-val="snap" type="button">音階吸着</button>
+            </div>
+            <div class="chip-grid cols-3 mt-sm" id="scale-choices">
+              <button class="choice-chip active" data-val="chromatic" type="button">全音階</button>
+              <button class="choice-chip" data-val="major" type="button">メジャー</button>
+              <button class="choice-chip" data-val="pentatonic" type="button">ペンタ(簡単)</button>
+              <button class="choice-chip" data-val="minor" type="button">マイナー</button>
+              <button class="choice-chip" data-val="okinawa" type="button">沖縄音階</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">オタマ合唱団 (ハーモニー)</label>
+            <div class="chip-grid cols-2" id="choir-choices">
+              <button class="choice-chip active" data-val="solo" type="button">ソロ (1人)</button>
+              <button class="choice-chip" data-val="choir" type="button">3人コーラス</button>
+              <button class="choice-chip" data-val="fifth" type="button">5度ハモリ</button>
+              <button class="choice-chip" data-val="chord" type="button">メジャー和音</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">空間リバーブ</label>
+            <div class="chip-grid cols-4" id="reverb-choices">
+              <button class="choice-chip" data-val="dry" type="button">なし</button>
+              <button class="choice-chip active" data-val="room" type="button">お部屋</button>
+              <button class="choice-chip" data-val="bath" type="button">お風呂</button>
+              <button class="choice-chip" data-val="hall" type="button">大ホール</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group slider-row">
+            <div class="slider-header">
+              <label class="ctrl-label" for="slider-vibrato">ビブラート強度</label>
+              <span class="slider-val" id="val-vibrato">20%</span>
+            </div>
+            <input type="range" id="slider-vibrato" min="0" max="100" value="20" />
+          </div>
+
+          <div class="ctrl-group slider-row">
+            <div class="slider-header">
+              <label class="ctrl-label" for="slider-volume">マスター音量</label>
+              <span class="slider-val" id="val-volume">85%</span>
+            </div>
+            <input type="range" id="slider-volume" min="10" max="100" value="85" />
+          </div>
+
+          <div class="ctrl-group toggle-row">
+            <div>
+              <div class="toggle-title">📱 スマホ振りビブラート / ジャイロ</div>
+              <div class="toggle-sub">本体を軽く振るとビブラートがかかります</div>
+            </div>
+            <button class="toggle-pill" id="btn-gyro-toggle" type="button" aria-pressed="false">OFF</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: RECORDER -->
+        <div class="sheet-pane hidden" id="pane-record">
+          <div class="rec-studio-card">
+            <div class="rec-status-row">
+              <div class="rec-meter-wrap">
+                <canvas id="rec-meter-canvas" width="240" height="44"></canvas>
+              </div>
+              <div class="rec-big-time" id="rec-big-time">00:00.0</div>
+            </div>
+
+            <div class="rec-actions-row">
+              <button class="primary-rec-btn" id="btn-sheet-rec" type="button">
+                <span class="rec-dot"></span>
+                <span id="sheet-rec-label">録音スタート</span>
+              </button>
+            </div>
+
+            <div class="rec-options-grid">
+              <label class="check-card">
+                <input type="checkbox" id="chk-rec-backing" checked />
+                <span>伴奏も一緒に録音</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" id="chk-rec-overdub" checked />
+                <span>重ね録り (ループ再生音を含む)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="takes-header">
+            <span class="ctrl-label">保存済みテイク (WAV・自動保存)</span>
+            <span class="takes-hint">ループ再生しながら重ね録りでハモリが作れます！</span>
+          </div>
+
+          <div class="takes-list" id="takes-list">
+            <div class="empty-state">まだ録音がありません。<br>上の「録音スタート」で演奏を録ってみよう！</div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SONGS & RHYTHM -->
+        <div class="sheet-pane hidden" id="pane-songs">
+          <div class="ctrl-group">
+            <div class="slider-header">
+              <label class="ctrl-label">リズム伴奏マシン</label>
+              <span class="slider-val" id="val-bpm">112 BPM</span>
+            </div>
+            <div class="chip-grid cols-4" id="beat-choices">
+              <button class="choice-chip active" data-val="off" type="button">OFF</button>
+              <button class="choice-chip" data-val="metronome" type="button">メトロ</button>
+              <button class="choice-chip" data-val="pop" type="button">ポップ</button>
+              <button class="choice-chip" data-val="march" type="button">マーチ</button>
+              <button class="choice-chip" data-val="bossa" type="button">ボサノバ</button>
+              <button class="choice-chip" data-val="rock" type="button">ロック</button>
+              <button class="choice-chip" data-val="disco" type="button">ディスコ</button>
+            </div>
+            <input type="range" id="slider-bpm" min="65" max="170" value="112" class="mt-sm" />
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">お手本曲 (自動演奏 &amp; ガイド練習)</label>
+            <div class="songs-list" id="songs-list"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: STYLE / CUSTOMIZE -->
+        <div class="sheet-pane hidden" id="pane-style">
+          <div class="ctrl-group">
+            <label class="ctrl-label">オタマトーン本体カラー</label>
+            <div class="swatch-grid" id="skin-choices"></div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">アクセサリー</label>
+            <div class="chip-grid cols-3" id="accessory-choices">
+              <button class="choice-chip active" data-val="none" type="button">なし</button>
+              <button class="choice-chip" data-val="sunglasses" type="button">🕶️ サングラス</button>
+              <button class="choice-chip" data-val="ribbon" type="button">🎀 リボン</button>
+              <button class="choice-chip" data-val="tophat" type="button">🎩 シルクハット</button>
+              <button class="choice-chip" data-val="crown" type="button">👑 王冠</button>
+              <button class="choice-chip" data-val="headphones" type="button">🎧 ヘッドホン</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">ステージ背景</label>
+            <div class="chip-grid cols-2" id="stage-choices">
+              <button class="choice-chip active" data-val="studio" type="button">🌙 スタジオ</button>
+              <button class="choice-chip" data-val="wood" type="button">🪵 ウッドルーム</button>
+              <button class="choice-chip" data-val="pastel" type="button">🍬 パステルポップ</button>
+              <button class="choice-chip" data-val="live" type="button">✨ ライブステージ</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <label class="ctrl-label">ステムの音程向き</label>
+            <div class="chip-grid cols-2" id="stem-dir-choices">
+              <button class="choice-chip active" data-val="real" type="button">実機どおり (上=低 / 下=高)</button>
+              <button class="choice-chip" data-val="intuitive" type="button">直感モード (上=高 / 下=低)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Help Modal -->
+    <div class="modal-overlay hidden" id="help-modal">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3>🎵 Otamatone Studio 操作ガイド</h3>
+          <button class="sheet-close" id="btn-help-close" type="button">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="help-item">
+            <strong>1. ステム（黒いバー）を押して演奏</strong>
+            <p>指で押さえて上下にスライドすると滑らかに音程が変わります。実機と同じ「上が低音・下が高音」ですが、着せ替え設定で逆向きにもできます。</p>
+          </div>
+          <div class="help-item">
+            <strong>2. ほっぺを摘まんで「ワァ〜！」（マルチタッチ）</strong>
+            <p>音を出しながら顔（ほっぺ）をもう一方の指で押さえると口が開いてリアルなワウ効果がかかります！<br>片手で遊びたい時は左の「👄両手」ボタンを「片手」に切り替えると、ステムの横スライドで口が開閉します。</p>
+          </div>
+          <div class="help-item">
+            <strong>3. 録音＆重ね録りハモリ</strong>
+            <p>上の「REC」ボタンですぐ録音！録音タブでテイクを「ループ再生」しながらもう一度録音すると、一人オタマトーン合唱団が作れます。WAV保存・シェア対応。</p>
+          </div>
+          <div class="help-item">
+            <strong>4. PCでもテスト可能</strong>
+            <p>キーボード（A〜L）で音程演奏、Spaceキーで口を開閉できます。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <script src="./js/songs.js"></script>
+  <script src="./js/audio-engine.js"></script>
+  <script src="./js/recorder.js"></script>
+  <script src="./js/renderer.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
